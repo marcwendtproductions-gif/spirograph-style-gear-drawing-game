@@ -51,7 +51,7 @@ h2 span{font-weight:400;color:var(--soft)}
 .hole div{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
 .hole p{margin:0;font-weight:400;font-size:14px;color:var(--soft)}
 .row{display:flex!important;flex-direction:row!important;gap:8px}
-.row button{flex:1}
+.row button{flex:1 1 auto;white-space:nowrap}
 .btn{min-height:44px;border-radius:12px;background:var(--card);padding:0 10px}
 .btn.go{background:var(--go);color:#fff;font-weight:600;font-size:18px;min-height:50px}
 .btn:active,.grid button:active{transform:translateY(1px)}
@@ -288,9 +288,19 @@ const wipe = () => { bin = S.layers; S.layers = []; Object.assign(S, {hub: null,
 $('fresh').onclick = $('clear').onclick = wipe;
 $('undo').onclick = () => { if (S.layers.length) S.layers.pop(); else if (bin) { S.layers = bin; bin = null; } changed(true); };
 
-// Saving needs the viewer's download feature; without it the button stays hidden.
+// On its own site the page saves by itself: phones get the share sheet (Save Image, Messages…),
+// computers get a download.
+const webSave = {async save({filename, data}) {
+  const file = new File([data], filename, {type: data.type});
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({files: [file]})) {
+    try { return await navigator.share({files: [file]}); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'), url = URL.createObjectURL(data); a.href = url; a.download = filename;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+}};
+// Inside claude.ai saving goes through its download feature; without it the button stays hidden.
 (async () => {
-  const dl = await window.claude?.use?.('downloads'); if (!dl) return; $('save').hidden = false;
+  const dl = window.claude?.use ? await window.claude.use('downloads') : window.top === window ? webSave : null; if (!dl) return; $('save').hidden = false;
   $('save').onclick = () => {
     const c = document.createElement('canvas'), x = c.getContext('2d'), z = 2048, b = extent(); c.width = c.height = z; x.fillStyle = '#fff'; x.fillRect(0, 0, z, z);
     const k = (z - 120) / Math.max(b[2] - b[0], b[3] - b[1]); x.setTransform(k, 0, 0, k, z / 2 - k * (b[0] + b[2]) / 2, z / 2 - k * (b[1] + b[3]) / 2);
