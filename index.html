@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Curve cogs</title>
+<meta name="claude:search" content="Curve cogs is a phone-friendly drawing game in the style of a spirograph or geared drawing toy. The player picks one of 12 curved hubs, a cog, a pen color and a pen hole, then watches the cog roll round the hub, one tooth further each lap, until the line closes. White paper on a bright yellow table with translucent plastic gears.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--table:light-dark(#ffc81f,#2a1c4d);--tray:light-dark(#fff3c4,#3a2a66);--card:light-dark(#fff,#4a3880);--ink:light-dark(#2b1a4f,#fff6dc);--soft:light-dark(#6a5636,#d3c6ee);--go:#e0243f;--pick:light-dark(#2b1a4f,#ffc81f);--onpick:light-dark(#fff,#2b1a4f);--hub:light-dark(#1b84c9,#58bdf5);--cog:light-dark(#e8452f,#ff8069)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden][hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--table);color:var(--ink);font:500 16px/1.35 Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+main{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+header{display:flex;align-items:center;gap:8px;padding:6px 16px;min-height:56px}
+h1{font-size:22px;font-weight:600;margin:0;flex:1;line-height:1.05}
+#stage{position:relative;margin:0 12px;background:#fff;border-radius:6px;box-shadow:0 5px 0 #2b1a4f38;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#note{position:absolute;left:12px;right:12px;bottom:8px;margin:0;text-align:center;color:#4b3d6b;font-size:14px;pointer-events:none;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff}
+#tray{padding:14px 12px max(12px,env(safe-area-inset-bottom,0px));width:100%;max-width:560px;margin:auto}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button{height:44px;border-radius:12px 12px 0 0;display:flex;align-items:center;justify-content:center;gap:7px}
+nav button[aria-selected=true]{background:var(--tray)}
+nav button:disabled{opacity:.45;cursor:default}
+nav i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor}
+nav .ok i{background:currentColor}
+#panel,#run{background:var(--tray);padding:10px 12px 12px;border-radius:0 0 14px 14px}
+#panel{height:236px;display:flex;flex-direction:column}
+#run{border-radius:14px;min-height:236px;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center}
+h2{font-size:17px;font-weight:600;margin:0 0 8px;line-height:1.2}
+h2 span{font-weight:400;color:var(--soft)}
+#body{flex:1}
+.grid{display:grid;gap:6px;height:100%}
+.six{grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1fr}
+.four{grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr}
+.grid button{background:var(--card);border-radius:10px;display:grid;place-items:center;align-content:center;font-size:13px;line-height:1.15}
+.grid button[aria-pressed=true]{box-shadow:0 0 0 3px var(--pick)}
+.grid svg{width:100%;height:100%;padding:5px;max-height:78px;display:block}
+.four svg{height:50px;padding:3px}
+.pens{flex:1}.penwrap{display:flex;flex-direction:column;gap:8px;height:100%}
+.pens button{background:var(--c);border-radius:50%;width:min(100%,48px);aspect-ratio:1;justify-self:center;align-self:center}
+.pens button[aria-pressed=true]{box-shadow:0 0 0 3px var(--tray),0 0 0 6px var(--pick)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:12px;overflow:hidden}
+.seg button{height:44px;display:flex;gap:8px;align-items:center;justify-content:center}
+.seg button::before{content:"";width:22px;height:var(--w);border-radius:9px;background:currentColor}
+.seg button[aria-pressed=true]{background:var(--pick);color:var(--onpick)}
+.hole{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;height:100%}
+.hole svg{width:100%;height:178px;touch-action:manipulation;cursor:pointer}
+.hole div{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.hole p{margin:0;font-weight:400;font-size:14px;color:var(--soft)}
+.row{display:flex!important;flex-direction:row!important;gap:8px}
+.row button{flex:1}
+.btn{min-height:44px;border-radius:12px;background:var(--card);padding:0 10px}
+.btn.go{background:var(--go);color:#fff;font-weight:600;font-size:18px;min-height:50px}
+.btn:active,.grid button:active{transform:translateY(1px)}
+#lap{font-size:22px;font-weight:600;line-height:1.15}
+#sub{color:var(--soft);font-weight:400;margin-top:-6px}
+#ticks{display:flex;gap:2px;height:18px}
+#ticks b{flex:1;border-radius:2px;background:var(--card);overflow:hidden}
+#ticks b::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--ink)}
+.link{text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 8px}
+@media(max-height:620px) and (max-width:699px){#panel,#run{height:206px;min-height:0}.hole svg{height:148px}}
+@media(min-width:700px) and (max-height:760px),(min-width:960px){main{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px;column-gap:4px}header{grid-column:1/-1}#stage{margin-bottom:18px}#tray{align-self:center;padding-top:0}}
+</style></head><body>
+<main>
+<header><h1>Curve cogs</h1><button id="undo" class="link" hidden>Undo</button><button id="clear" class="link" hidden>New sheet</button><claude-share></claude-share></header>
+<section id="stage"><canvas id="view" tabindex="0" role="img" aria-label="Drawing sheet. Drag, or use the left and right arrow keys, to roll the cog to a new starting tooth."></canvas><p id="note" aria-live="polite"></p></section>
+<section id="tray">
+<div id="setup"><nav role="tablist" aria-label="Setup steps"></nav><div id="panel" role="tabpanel"><h2 id="head"></h2><div id="body"></div></div></div>
+<div id="run" hidden><div id="lap" aria-live="off"></div><div id="sub"></div><div id="ticks" aria-hidden="true"></div>
+<div class="row" id="live"><button class="btn" id="pause">Pause</button><button class="btn" id="speed">Speed 1×</button><button class="btn" id="skip">Finish now</button></div>
+<div id="over" hidden style="display:grid;gap:8px"><button class="btn go" id="more">Draw another on top</button><div class="row"><button class="btn" id="gears">Hide cogs</button><button class="btn" id="save" hidden>Save picture</button><button class="btn" id="fresh">New sheet</button></div></div></div>
+</section></main>
+<script src="gears.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), G = Gears, KEY = 'curve-cogs-1';
+const COLORS = [['Red','#e0243f'],['Orange','#f26a1b'],['Gold','#d99a00'],['Green','#1f9d4d'],['Teal','#0a8f94'],['Sky','#1b84e0'],['Navy','#1f2f8f'],['Violet','#7434c9'],['Pink','#e83e9c'],['Plum','#8a1d55'],['Brown','#87502a'],['Black','#1b1726']];
+const WIDTHS = [['Fine', .1], ['Medium', .18], ['Bold', .32]];
+const STEPS = ['Hub', 'Cog', 'Pen', 'Hole'];
+const SAMPLE = [{hub:10,cog:0,hole:0,color:5,width:0,T0:0},{hub:10,cog:0,hole:5,color:8,width:0,T0:0}];
+// S is what is remembered between visits; the rest belongs to the moment.
+let S = {hub:null,cog:null,color:null,hole:null,width:1,layers:[],T:0,step:0,speed:1};
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && Array.isArray(o.layers)) S = {...S, ...o}; } catch {}
+const okLayer = l => l && G.HUBS[l.hub] && G.COGS[l.cog] && l.hole < G.COGS[l.cog][2] && COLORS[l.color] && WIDTHS[l.width];
+S.layers = S.layers.filter(okLayer);
+let mode = 'setup', showGears = true, run = null, ghost = null, scale = 6, ox = 0, oy = 0, W = 0, H = 0, dpr = 1;
+let bin = null; // the sheet last cleared, so New sheet can be undone
+let demo = S.hub === null && !S.layers.length;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const cv = $('view'), cx = cv.getContext('2d'), ink = document.createElement('canvas'), ix = ink.getContext('2d');
+const shown = () => demo ? SAMPLE : S.layers;
+const cur = () => demo ? {hub:10, cog:0, hole:0, color:5, T:97 * 16 * 48 + 97*13} : S;
+
+const paths = new Map();
+function lineOf(l) {
+  const k = [l.hub, l.cog, l.hole, l.T0].join();
+  if (!paths.has(k)) { if (paths.size > 16) paths.clear(); paths.set(k, G.path(G.hub(l.hub), G.cog(l.cog), l.hole, l.T0)); }
+  return paths.get(k);
+}
+function stroke(c, p, a, b, l, k = 1) {
+  c.strokeStyle = COLORS[l.color][1]; c.lineWidth = WIDTHS[l.width][1] * k; c.lineJoin = c.lineCap = 'round';
+  // Long lines go down in short runs, which phones draw far faster.
+  for (let i = a; i < b; i += 800) { c.beginPath(); c.moveTo(p[i * 2], p[i * 2 + 1]); for (let j = i + 1; j <= Math.min(b, i + 800); j++) c.lineTo(p[j * 2], p[j * 2 + 1]); c.stroke(); }
+}
+function extent() {
+  const b = [1e9, 1e9, -1e9, -1e9], add = (h, c) => { const q = G.bounds(G.hub(h), c === null ? null : G.cog(c)); for (let i = 0; i < 4; i++) b[i] = i < 2 ? Math.min(b[i], q[i]) : Math.max(b[i], q[i]); };
+  shown().forEach(l => add(l.hub, l.cog));
+  const c = cur(); if (c.hub !== null) add(c.hub, c.cog);
+  return b[0] > 1e8 ? [-20, -20, 20, 20] : b;
+}
+function fit() { // choose the scale so every line to come stays on the sheet
+  const r = $('stage').getBoundingClientRect(); dpr = Math.min(3, devicePixelRatio || 1);
+  W = Math.round(r.width * dpr); H = Math.round(r.height * dpr); if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = ink.width = W; cv.height = ink.height = H; }
+  const b = extent(), pad = 8 * dpr, foot = 22 * dpr;
+  scale = Math.min((W - pad * 2) / (b[2] - b[0]), (H - pad * 2 - foot) / (b[3] - b[1]), 15 * dpr);
+  ox = W / 2 - scale * (b[0] + b[2]) / 2; oy = (H - foot) / 2 + pad / 2 - scale * (b[1] + b[3]) / 2;
+  redraw();
+}
+function redraw() {
+  ix.setTransform(1, 0, 0, 1, 0, 0); ix.clearRect(0, 0, W, H); ix.setTransform(scale, 0, 0, scale, ox, oy);
+  shown().forEach(l => { const p = lineOf(l); stroke(ix, p, 0, p.length / 2 - 1, l); });
+  if (run) stroke(ix, run.p, 0, run.i, run.l);
+  paint();
+}
+const shapes = new Map();
+function shape(g) {
+  if (!shapes.has(g)) { const p = new Path2D(); g.outline.forEach((q, i) => i ? p.lineTo(...q) : p.moveTo(...q)); p.closePath(); (g.holes || []).forEach(q => { p.moveTo(q[0] + .3, q[1]); p.arc(q[0], q[1], .3, 0, 7); }); shapes.set(g, p); }
+  return shapes.get(g);
+}
+function plastic(g, fill, edge) {
+  const p = shape(g);
+  cx.fillStyle = fill; cx.fill(p, 'evenodd');
+  cx.strokeStyle = edge; cx.lineWidth = .11; cx.stroke(p);
+  cx.save(); cx.scale(.86, .86); cx.strokeStyle = '#ffffff90'; cx.lineWidth = .22; cx.beginPath();
+  for (let i = 0; i < g.n; i += 8) i ? cx.lineTo(g.x[i], g.y[i]) : cx.moveTo(g.x[i], g.y[i]);
+  cx.closePath(); cx.stroke(); cx.restore();
+}
+const base = () => cx.setTransform(scale, 0, 0, scale, ox, oy);
+function shadow(g, m) { // flat shadow, always down and to the right
+  cx.setTransform(scale, 0, 0, scale, ox + scale * .45, oy + scale * .6); if (m) cx.transform(m[0], m[1], -m[1], m[0], m[2], m[3]);
+  cx.fillStyle = '#2b1a4f24'; cx.fill(shape(g), 'evenodd');
+}
+function paint() {
+  if (!W) return;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H); cx.drawImage(ink, 0, 0);
+  const s = cur(); base();
+  if (ghost && mode === 'setup' && !demo) { cx.globalAlpha = .38; stroke(cx, ghost, 0, ghost.length / 2 - 1, S); cx.globalAlpha = 1; }
+  if (s.hub === null || !showGears) return;
+  const h = G.hub(s.hub); shadow(h); base(); plastic(h, '#1b84c9b8', '#0c4f80');
+  if (s.cog === null) return;
+  const c = G.cog(s.cog), T = run ? run.l.T0 + run.pos : s.T, m = G.pose(h, c, T);
+  // Red dots: the starting tooth on the hub and the matching tooth on the cog.
+  const T0 = run ? run.l.T0 : s.T, i0 = ((Math.round(T0) % h.n) + h.n) % h.n, j0 = ((-Math.round(T0) % c.n) + c.n) % c.n;
+  const dot = (g, i, d) => { cx.fillStyle = '#ffe14a'; cx.beginPath(); cx.arc(g.x[i] - g.ty[i] * d, g.y[i] + g.tx[i] * d, .36, 0, 7); cx.fill(); };
+  dot(h, i0, 1);
+  shadow(c, m); base(); cx.transform(m[0], m[1], -m[1], m[0], m[2], m[3]);
+  plastic(c, '#f0503ab0', '#96220f'); dot(c, j0, 1);
+  if (s.hole === null) return;
+  const l = run ? run.l : s, q = G.place(m, c.holes[l.hole]), col = l.color === null ? '#1b1726' : COLORS[l.color][1];
+  base(); cx.translate(q[0], q[1]); cx.rotate(.62); // the pen, leaning in from the upper right
+  const k = Math.max(1, 7 * dpr / scale); cx.scale(k, k);
+  cx.fillStyle = '#d9d4e6'; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-.42, -1.5); cx.lineTo(.42, -1.5); cx.fill();
+  cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-.13, -.5); cx.lineTo(.13, -.5); cx.fill();
+  cx.beginPath(); cx.roundRect(-.45, -8, .9, 6.6, .25); cx.fill();
+  cx.fillStyle = '#ffffff70'; cx.fillRect(-.25, -7.6, .18, 5.8);
+}
+const ready = () => S.hub !== null && S.cog !== null && S.color !== null && S.hole !== null;
+function preview() { ghost = ready() ? G.path(G.hub(S.hub), G.cog(S.cog), S.hole, S.T, 1) : null; }
+
+const icon = (g, fill, extra = '') => { const r = g.rmax + .8, xs = g.outline.map(p => p[0]), ys = g.outline.map(p => p[1]), a = Math.min(...xs), b = Math.min(...ys); return `<svg aria-hidden="true" viewBox="${a - .6} ${b - .6} ${Math.max(...xs) - a + 1.2} ${Math.max(...ys) - b + 1.2}"><polygon fill="${fill}" points="${g.outline.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}"/>${extra}</svg>`; };
+const dots = (g, sel) => g.holes.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === sel ? .5 : .3}" fill="${i === sel ? 'var(--ink)' : 'var(--tray)'}"${i === sel ? ' stroke="#ffe14a" stroke-width=".18"' : ''}/>`).join('');
+function tabs() {
+  const vals = [S.hub, S.cog, S.color, S.hole], open = i => i === 0 || vals.slice(0, i).every(v => v !== null);
+  document.querySelector('nav').innerHTML = STEPS.map((n, i) => `<button role="tab" id="tab${i}" aria-selected="${S.step === i}" class="${vals[i] !== null ? 'ok' : ''}" ${open(i) ? '' : 'disabled'} data-tab="${i}"><i></i>${n}</button>`).join('');
+}
+function render() {
+  tabs();
+  const head = (t, s) => $('head').innerHTML = t + (s ? ` <span>${s}</span>` : '');
+  const b = $('body');
+  if (S.step === 0) { head('Pick a hub', S.hub === null ? '' : G.HUBS[S.hub][0]); b.innerHTML = `<div class="grid six">${G.HUBS.map((h, i) => `<button data-hub="${i}" aria-label="${h[0]}" title="${h[0]}" aria-pressed="${S.hub === i}">${icon(G.hub(i), 'var(--hub)')}</button>`).join('')}</div>`; }
+  if (S.step === 1) { head('Pick a cog', S.cog === null ? '' : G.COGS[S.cog][1] + ' teeth'); b.innerHTML = `<div class="grid four">${G.COGS.map((c, i) => `<button data-cog="${i}" aria-pressed="${S.cog === i}">${icon(G.cog(i), 'var(--cog)', G.cog(i).holes.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r=".34" fill="var(--card)"/>`).join(''))}${c[0]}</button>`).join('')}</div>`; }
+  if (S.step === 2) { head('Pick a pen color', S.color === null ? '' : COLORS[S.color][0]); b.innerHTML = `<div class="penwrap"><div class="grid six pens">${COLORS.map((c, i) => `<button data-color="${i}" style="--c:${c[1]}" aria-label="${c[0]}" title="${c[0]}" aria-pressed="${S.color === i}"></button>`).join('')}</div><div class="seg">${WIDTHS.map((w, i) => `<button data-width="${i}" style="--w:${[1.5, 3, 6][i]}px" aria-pressed="${S.width === i}">${w[0]}</button>`).join('')}</div></div>`; }
+  if (S.step === 3) {
+    const c = G.cog(S.cog), n = c.holes.length; head('Tap a pen hole', S.hole === null ? '' : `${S.hole + 1} of ${n}`);
+    b.innerHTML = `<div class="hole">${icon(c, 'var(--cog)', dots(c, S.hole)).replace('<svg', '<svg id="holes"')}<div><p>Outer holes make big loops. Inner holes make gentle waves.</p><div class="row"><button class="btn" data-hole="-1" aria-label="Previous hole, further out">Outer</button><button class="btn" data-hole="1" aria-label="Next hole, further in">Inner</button></div><button class="btn go" id="draw" ${S.hole === null ? 'hidden' : ''}>Draw</button></div></div>`;
+  }
+  const lay = S.layers.length > 0 && mode === 'setup'; $('clear').hidden = !lay; $('undo').hidden = !lay && !(bin && mode === 'setup'); $('undo').textContent = lay ? 'Undo' : 'Bring back last sheet';
+  $('note').textContent = demo ? 'Sample drawing. Pick a hub to start yours.' : mode === 'setup' && S.cog !== null ? 'Drag the cog to choose its starting tooth' : mode !== 'setup' ? '' : S.hub === null ? 'Fresh sheet. Pick a hub.' : 'Now pick a cog to roll round it.';
+}
+function changed(refit) { preview(); store(); render(); refit ? fit() : paint(); }
+function advance(first) { if (first) S.step = Math.min(3, S.step + 1); }
+
+$('setup').addEventListener('click', e => {
+  const b = e.target.closest('button'), sv = e.target.closest('#holes');
+  if (sv) { // nearest hole to the finger, so the targets are generous
+    const m = sv.getScreenCTM().inverse(), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); let best = 1e9;
+    G.cog(S.cog).holes.forEach((h, i) => { const d = Math.hypot(h[0] - q.x, h[1] - q.y); if (d < best) { best = d; S.hole = i; } });
+    return changed();
+  }
+  if (!b) return;
+  const d = b.dataset, focus = (k, v) => document.querySelector(`[data-${k}="${v}"]`)?.focus({preventScroll: true});
+  if (d.tab) { S.step = +d.tab; changed(); focus('tab', d.tab); }
+  else if (d.hub) { demo = false; const f = S.hub === null; S.hub = +d.hub; S.T = 0; advance(f); changed(true); focus('hub', d.hub); }
+  else if (d.cog) { const f = S.cog === null; S.cog = +d.cog; if (S.hole !== null) S.hole = Math.min(S.hole, G.COGS[S.cog][2] - 1); advance(f); changed(true); if (f) dropIn(); focus('cog', d.cog); }
+  else if (d.color) { const f = S.color === null; S.color = +d.color; advance(f); changed(); focus('color', d.color); }
+  else if (d.width) { S.width = +d.width; changed(); focus('width', d.width); }
+  else if (d.hole) { const n = G.COGS[S.cog][2]; S.hole = S.hole === null ? 0 : Math.max(0, Math.min(n - 1, S.hole + +d.hole)); changed(); focus('hole', d.hole); }
+  else if (b.id === 'draw') start();
+});
+// The new cog rolls a few teeth into place so you see the two mesh.
+let settle = 0;
+function dropIn() {
+  if (still.matches) return; const end = S.T, t0 = performance.now(), id = ++settle;
+  const f = t => { if (id !== settle || mode !== 'setup') return; const k = Math.min(1, (t - t0) / 700); S.T = end - 160 * (1 - k) ** 3; if (k === 1) S.T = end; paint(); if (k < 1) requestAnimationFrame(f); };
+  S.T = end - 160; requestAnimationFrame(f);
+  addEventListener('pointerdown', () => { if (id === settle) { settle++; S.T = end; } }, {once: true, capture: true});
+}
+
+// Drag the cog round the hub before drawing.
+let drag = false;
+const canMove = () => mode === 'setup' && !demo && S.hub !== null && S.cog !== null;
+function follow(e) {
+  const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) * dpr - ox) / scale, y = ((e.clientY - r.top) * dpr - oy) / scale, h = G.hub(S.hub);
+  let best = 1e9, i = 0; for (let k = 0; k < h.n; k += 4) { const d = Math.hypot(h.x[k] - x, h.y[k] - y); if (d < best) { best = d; i = k; } }
+  let d = (i - S.T) % h.n; if (d > h.n / 2) d -= h.n; if (d < -h.n / 2) d += h.n;
+  S.T += d; ghost = null; paint();
+}
+cv.addEventListener('pointerdown', e => { if (!canMove()) return; drag = true; try { cv.setPointerCapture(e.pointerId); } catch {} follow(e); });
+cv.addEventListener('pointermove', e => drag && follow(e));
+const drop = () => { if (!drag) return; drag = false; S.T = Math.round(S.T / 16) * 16; preview(); store(); paint(); };
+cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+cv.addEventListener('keydown', e => { const d = {ArrowRight: 16, ArrowLeft: -16}[e.key]; if (d && canMove()) { e.preventDefault(); S.T += d; preview(); store(); paint(); } });
+
+// Drawing
+function start() {
+  settle++; S.T = Math.round(S.T / 16) * 16;
+  const l = {hub: S.hub, cog: S.cog, hole: S.hole, color: S.color, width: S.width, T0: S.T}, p = lineOf(l);
+  run = {l, p, i: 0, pos: 0, n: p.length / 2 - 1, teeth: G.COGS[S.cog][1], last: 0, paused: false, lap: -1};
+  mode = 'draw'; showGears = true; $('setup').hidden = true; $('run').hidden = false; $('live').hidden = false; $('over').hidden = true;
+  $('pause').textContent = 'Pause'; $('sub').hidden = false;
+  $('ticks').innerHTML = '<b></b>'.repeat(run.teeth); render(); status(); paint(); $('pause').focus({preventScroll: true}); requestAnimationFrame(tick);
+}
+const LAP = G.HUB_TEETH * G.SUB;
+function status() {
+  const lap = Math.min(run.teeth - 1, Math.floor(run.i / LAP)), t = $('ticks').children;
+  if (lap !== run.lap) {
+    for (let i = 0; i < lap; i++) t[i].style.setProperty('--p', 1);
+    run.lap = lap; $('lap').textContent = `Lap ${lap + 1} of ${run.teeth}`;
+    $('sub').textContent = lap ? `Shifted ${lap} ${lap === 1 ? 'tooth' : 'teeth'} to the right` : 'First time round';
+  }
+  t[lap].style.setProperty('--p', (run.i - lap * LAP) / LAP);
+}
+function tick(now) {
+  if (!run || mode !== 'draw') return;
+  const dt = run.last ? Math.min(50, now - run.last) : 16; run.last = now;
+  if (!run.paused) {
+    // The first lap is slow enough to follow; later laps pick up speed.
+    const lapMs = Math.max(650, 4200 * .78 ** (run.pos / LAP));
+    advanceTo(run.pos + dt / lapMs * LAP * S.speed);
+    if (!run) return;
+  }
+  requestAnimationFrame(tick);
+}
+function advanceTo(pos) {
+  run.pos = Math.min(run.n, pos); const i = Math.floor(run.pos);
+  if (i > run.i) { stroke(ix, run.p, run.i, i, run.l); run.i = i; }
+  status(); if (run.i >= run.n) finish(); else paint();
+}
+function finish() {
+  const n = run.teeth; S.layers.push(run.l); S.T = run.l.T0; ghost = null; run = null; mode = 'done'; store();
+  $('live').hidden = true; $('over').hidden = false; $('lap').textContent = 'The line met its start';
+  $('sub').textContent = `${n} laps, one tooth further each time`; showGears = false; $('gears').textContent = 'Show cogs';
+  [...$('ticks').children].forEach(b => b.style.setProperty('--p', 1)); paint(); $('more').focus({preventScroll: true});
+}
+$('pause').onclick = () => { run.paused = !run.paused; $('pause').textContent = run.paused ? 'Resume' : 'Pause'; };
+$('speed').onclick = () => { S.speed = {1: 3, 3: 8, 8: 1}[S.speed] || 1; $('speed').textContent = `Speed ${S.speed}×`; store(); };
+$('skip').onclick = () => advanceTo(run.n);
+$('speed').textContent = `Speed ${S.speed}×`;
+$('gears').onclick = () => { showGears = !showGears; $('gears').textContent = showGears ? 'Hide cogs' : 'Show cogs'; paint(); };
+function setup(step) { mode = 'setup'; showGears = true; S.step = step; $('setup').hidden = false; $('run').hidden = true; changed(true); $('tab' + step).focus({preventScroll: true}); }
+$('more').onclick = () => setup(2);
+const wipe = () => { bin = S.layers; S.layers = []; Object.assign(S, {hub: null, cog: null, color: null, hole: null, T: 0}); setup(0); };
+$('fresh').onclick = $('clear').onclick = wipe;
+$('undo').onclick = () => { if (S.layers.length) S.layers.pop(); else if (bin) { S.layers = bin; bin = null; } changed(true); };
+
+// Saving needs the viewer's download feature; without it the button stays hidden.
+(async () => {
+  const dl = await window.claude?.use?.('downloads'); if (!dl) return; $('save').hidden = false;
+  $('save').onclick = () => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), z = 2048, b = extent(); c.width = c.height = z; x.fillStyle = '#fff'; x.fillRect(0, 0, z, z);
+    const k = (z - 120) / Math.max(b[2] - b[0], b[3] - b[1]); x.setTransform(k, 0, 0, k, z / 2 - k * (b[0] + b[2]) / 2, z / 2 - k * (b[1] + b[3]) / 2);
+    S.layers.forEach(l => { const p = lineOf(l); stroke(x, p, 0, p.length / 2 - 1, l); });
+    c.toBlob(async data => { try { await dl.save({filename: 'curve-cogs.png', data}); } catch { $('sub').textContent = 'The picture was not saved.'; } }, 'image/png');
+  };
+})().catch(() => {});
+
+const ro = new ResizeObserver(fit); ro.observe($('stage'));
+S.T = Math.round((+S.T || 0) / 16) * 16; if (S.step > 0 && S.hub === null) S.step = 0;
+preview(); render(); fit();
+}
+</script></body></html>
