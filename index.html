@@ -55,13 +55,16 @@ h2 span{font-weight:400;color:var(--soft)}
 .btn{min-height:44px;border-radius:12px;background:var(--card);padding:0 10px}
 .btn.go{background:var(--go);color:#fff;font-weight:600;font-size:18px;min-height:50px}
 .btn:active,.grid button:active{transform:translateY(1px)}
+#addto{margin:0;font-weight:600}
+.quick{float:right;min-height:40px;margin:-4px 0 0;font-size:16px;background:var(--go);color:#fff;font-weight:600;padding:0 22px;border-radius:12px}
+.quick+*{line-height:36px}
 #lap{font-size:22px;font-weight:600;line-height:1.15}
 #sub{color:var(--soft);font-weight:400;margin-top:-6px}
 #ticks{display:flex;gap:2px;height:18px}
 #ticks b{flex:1;border-radius:2px;background:var(--card);overflow:hidden}
 #ticks b::after{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--ink)}
 .link{text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 8px}
-@media(max-height:620px) and (max-width:699px){#panel,#run{height:206px;min-height:0}.hole svg{height:148px}}
+@media(max-height:620px) and (max-width:699px){#panel{height:206px}#run{min-height:206px}.hole svg{height:148px}.four svg{height:40px}.pens button{width:min(100%,36px)}}
 @media(min-width:700px) and (max-height:760px),(min-width:960px){main{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px;column-gap:4px}header{grid-column:1/-1}#stage{margin-bottom:18px}#tray{align-self:center;padding-top:0}}
 </style></head><body>
 <main>
@@ -71,7 +74,7 @@ h2 span{font-weight:400;color:var(--soft)}
 <div id="setup"><nav role="tablist" aria-label="Setup steps"></nav><div id="panel" role="tabpanel"><h2 id="head"></h2><div id="body"></div></div></div>
 <div id="run" hidden><div id="lap" aria-live="off"></div><div id="sub"></div><div id="ticks" aria-hidden="true"></div>
 <div class="row" id="live"><button class="btn" id="pause">Pause</button><button class="btn" id="speed">Speed 1×</button><button class="btn" id="skip">Finish now</button></div>
-<div id="over" hidden style="display:grid;gap:8px"><button class="btn go" id="more">Draw another on top</button><div class="row"><button class="btn" id="gears">Hide cogs</button><button class="btn" id="save" hidden>Save picture</button><button class="btn" id="fresh">New sheet</button></div></div></div>
+<div id="over" hidden style="display:grid;gap:8px"><p id="addto">Add to this drawing with a new</p><div class="row" id="more"><button class="btn go" data-again="1">Cog</button><button class="btn go" data-again="2">Color</button><button class="btn go" data-again="3">Hole</button><button class="btn go" data-again="0">Hub</button></div><div class="row"><button class="btn" id="gears">Hide cogs</button><button class="btn" id="save" hidden>Save picture</button><button class="btn" id="fresh">New sheet</button></div></div></div>
 </section></main>
 <script src="gears.js"></script>
 <script>
@@ -180,7 +183,8 @@ function tabs() {
 }
 function render() {
   tabs();
-  const head = (t, s) => $('head').innerHTML = t + (s ? ` <span>${s}</span>` : '');
+  const quick = ready() && S.step < 3 ? '<button class="quick" id="draw">Draw</button>' : ''; // any tab can draw once all four are picked
+  const head = (t, s) => $('head').innerHTML = quick + `<div>${t}${s ? ` <span>${s}</span>` : ''}</div>`;
   const b = $('body');
   if (S.step === 0) { head('Pick a hub', S.hub === null ? '' : G.HUBS[S.hub][0]); b.innerHTML = `<div class="grid six">${G.HUBS.map((h, i) => `<button data-hub="${i}" aria-label="${h[0]}" title="${h[0]}" aria-pressed="${S.hub === i}">${icon(G.hub(i), 'var(--hub)')}</button>`).join('')}</div>`; }
   if (S.step === 1) { head('Pick a cog', S.cog === null ? '' : G.COGS[S.cog][1] + ' teeth'); b.innerHTML = `<div class="grid four">${G.COGS.map((c, i) => `<button data-cog="${i}" aria-pressed="${S.cog === i}">${icon(G.cog(i), 'var(--cog)', G.cog(i).holes.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r=".34" fill="var(--card)"/>`).join(''))}${c[0]}</button>`).join('')}</div>`; }
@@ -275,7 +279,7 @@ function finish() {
   const n = run.teeth; S.layers.push(run.l); S.T = run.l.T0; ghost = null; run = null; mode = 'done'; store();
   $('live').hidden = true; $('over').hidden = false; $('lap').textContent = 'The line met its start';
   $('sub').textContent = `${n} laps, one tooth further each time`; showGears = false; $('gears').textContent = 'Show cogs';
-  [...$('ticks').children].forEach(b => b.style.setProperty('--p', 1)); paint(); $('more').focus({preventScroll: true});
+  [...$('ticks').children].forEach(b => b.style.setProperty('--p', 1)); paint(); $('more').firstChild.focus({preventScroll: true});
 }
 $('pause').onclick = () => { run.paused = !run.paused; $('pause').textContent = run.paused ? 'Resume' : 'Pause'; };
 $('speed').onclick = () => { S.speed = {1: 3, 3: 8, 8: 1}[S.speed] || 1; $('speed').textContent = `Speed ${S.speed}×`; store(); };
@@ -283,7 +287,7 @@ $('skip').onclick = () => advanceTo(run.n);
 $('speed').textContent = `Speed ${S.speed}×`;
 $('gears').onclick = () => { showGears = !showGears; $('gears').textContent = showGears ? 'Hide cogs' : 'Show cogs'; paint(); };
 function setup(step) { mode = 'setup'; showGears = true; S.step = step; $('setup').hidden = false; $('run').hidden = true; changed(true); $('tab' + step).focus({preventScroll: true}); }
-$('more').onclick = () => setup(2);
+$('more').onclick = e => { const b = e.target.closest('[data-again]'); if (b) setup(+b.dataset.again); };
 const wipe = () => { bin = S.layers; S.layers = []; Object.assign(S, {hub: null, cog: null, color: null, hole: null, T: 0}); setup(0); };
 $('fresh').onclick = $('clear').onclick = wipe;
 $('undo').onclick = () => { if (S.layers.length) S.layers.pop(); else if (bin) { S.layers = bin; bin = null; } changed(true); };
