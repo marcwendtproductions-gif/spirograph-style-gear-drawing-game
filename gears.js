@@ -1,11 +1,16 @@
-// Gear geometry. One world unit = one tooth. Every hub has 97 teeth and every
-// cog's tooth count divides 96, so each trip round the hub leaves the cog turned
-// exactly one tooth further, and the line closes after as many laps as the cog has teeth.
+// Gear geometry. One world unit = one tooth. A hub always has one tooth more than a
+// multiple of its cog's teeth, so each trip round the hub leaves the cog turned exactly
+// one tooth further, and the line closes after as many laps as the cog has teeth.
 const Gears = (() => {
   const SUB = 16;            // samples per tooth
-  const HUB_TEETH = 97;
+  const HUB_TEETH = 97;      // the medium hub, which suits every cog
+  // Hub teeth for each size, by cog teeth. Each is a multiple of the cog's teeth, plus one.
+  const SIZES = ['Small', 'Medium', 'Large', 'Huge'];
+  const FIT = { 48: [49, 97, 145, 193], 32: [65, 97, 129, 193], 24: [73, 97, 145, 193], 16: [65, 97, 145, 193] };
   const TAU = Math.PI * 2;
-  const MAX_CONCAVE = 1 / 10.2; // hollows must stay wider than the flattest cog side
+  // Hollows must stay wider than the flattest cog side. Hubs that never meet the
+  // 32-tooth cogs (the flattest ones) can keep slightly deeper hollows.
+  const maxConcave = teeth => teeth % 32 === 1 ? 1 / 10.2 : 1 / 8.4;
   const MAX_CONVEX = 1 / 1.7;
 
   // Evenly spaced points round a closed curve, scaled so its length is `len`.
@@ -50,22 +55,22 @@ const Gears = (() => {
     return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) / ((Math.hypot(ux, uy) + Math.hypot(vx, vy)) / 2);
   }
   // Relax a drawn outline just enough that every cog can roll all the way round it.
-  function relax(raw) {
-    const n = HUB_TEETH * 4;
-    let p = resample(raw, n, HUB_TEETH);
+  function relax(raw, teeth) {
+    const n = teeth * 4, hollow = maxConcave(teeth);
+    let p = resample(raw, n, teeth);
     if (area(p).A < 0) p.reverse();
     for (let round = 0; round < 400; round++) {
       let ok = true;
       for (let i = 0; i < n; i++) {
         const k = curvature(p, i);
-        if (k > MAX_CONVEX || k < -MAX_CONCAVE) { ok = false; break; }
+        if (k > MAX_CONVEX || k < -hollow) { ok = false; break; }
       }
       if (ok && round > 1) break;
       for (let it = 0; it < 12; it++) p = p.map((b, i) => {
         const a = p[(i + n - 1) % n], c = p[(i + 1) % n];
         return [b[0] * .5 + (a[0] + c[0]) * .25, b[1] * .5 + (a[1] + c[1]) * .25];
       });
-      p = resample(p, n, HUB_TEETH);
+      p = resample(p, n, teeth);
     }
     return spline(p, 12);
   }
@@ -124,7 +129,8 @@ const Gears = (() => {
   const memo = {};
   const keep = (k, f) => memo[k] || (memo[k] = f());
 
-  const hub = i => keep('h' + i, () => ({ name: HUBS[i][0], ...finish(relax(HUBS[i][1]()), HUB_TEETH, 0) }));
+  const hub = (i, teeth = HUB_TEETH) => keep('h' + i + '/' + teeth, () => ({ name: HUBS[i][0], ...finish(relax(HUBS[i][1](), teeth), teeth, 0) }));
+  const hubTeeth = (size, c) => FIT[c === null ? 16 : COGS[c][1]][size];
   const cog = i => keep('c' + i, () => {
     const [name, teeth, count, rho] = COGS[i], g = finish(convex(rho), teeth, SUB / 2);
     const reach = ang => { // distance from centre to edge in a direction
@@ -168,6 +174,6 @@ const Gears = (() => {
     }
     return b;
   }
-  return { SUB, HUB_TEETH, HUBS, COGS, hub, cog, pose, place, path, bounds, curvature };
+  return { SUB, HUB_TEETH, SIZES, HUBS, hubTeeth, COGS, hub, cog, pose, place, path, bounds, curvature };
 })();
 if (typeof module !== 'undefined') module.exports = Gears;
